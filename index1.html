@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>華語生詞教學簡報ai提示詞生成器 | TCFL Studio </title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans TC & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+      overflow-x: hidden;
+    }
+
+    /* 華語聲調色彩系統 (1聲藍, 2聲綠, 3聲紫/棕, 4聲紅, 輕聲灰) */
+    .tone-1 { color: #0284C7; }
+    .tone-2 { color: #16A34A; }
+    .tone-3 { color: #9333EA; }
+    .tone-4 { color: #E11D48; }
+    .tone-5 { color: #64748B; }
+
+    /* 逐步揭示平滑過渡動畫 */
+    .stage-panel {
+      transition: all 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .stage-hidden {
+      opacity: 0;
+      transform: translateY(16px);
+      pointer-events: none;
+      filter: blur(4px);
+    }
+    .stage-visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+      filter: blur(0);
+    }
+
+    /* 投影全螢幕模式微調 */
+    :fullscreen .hide-in-fullscreen {
+      display: none !important;
+    }
+    :fullscreen #presentation-stage {
+      height: 100vh;
+      padding: 1.5rem;
+    }
+
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col select-none">
+
+  <!-- 頂部導覽與教學控制列 -->
+  <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm z-20 hide-in-fullscreen">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-xl shadow-sm">
+        華
+      </div>
+      <div>
+        <h1 class="font-bold text-slate-800 text-base sm:text-lg leading-tight">華語生詞教學簡報ai提示詞生成器
+        </h1>
+        <p class="text-xs text-slate-500 hidden sm:block">音・形・義・用四階段互動投影系統</p>
+      </div>
+    </div>
+
+    <!-- 中央教學控制開關 -->
+    <div class="flex items-center gap-2 sm:gap-3 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
+      <button onclick="togglePinyin()" id="btn-pinyin" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-white text-indigo-700 shadow-sm transition flex items-center gap-1.5" title="切換顯示/隱藏拼音">
+        <i class="fa-solid fa-spell-check"></i>
+        <span id="pinyin-status-text">拼音：顯示</span>
+      </button>
+
+      <button onclick="toggleOverviewModal()" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-700 hover:bg-white/70 transition flex items-center gap-1.5" title="查看所有投影片">
+        <i class="fa-solid fa-table-cells-large"></i>
+        <span>投影片總覽 (<span id="slide-counter-top">1/7</span>)</span>
+      </button>
+
+      <button onclick="toggleFullscreen()" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-700 hover:bg-white/70 transition flex items-center gap-1.5" title="進入全螢幕投影模式">
+        <i class="fa-solid fa-expand"></i>
+        <span class="hidden md:inline">投影模式</span>
+      </button>
+    </div>
+
+    <!-- 右側工具箱按鈕 -->
+    <div class="flex items-center gap-2">
+      <button onclick="openStudioDrawer('add')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition flex items-center gap-1.5 shadow-sm">
+        <i class="fa-solid fa-plus"></i>
+        <span>新增生詞卡</span>
+      </button>
+      <button onclick="openStudioDrawer('prompt')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition flex items-center gap-1.5 shadow-sm">
+        <i class="fa-solid fa-wand-magic-sparkles"></i>
+        <span>AI 提示詞生成器</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 主要簡報投影舞台 -->
+  <main id="presentation-stage" class="flex-1 flex flex-col items-center justify-center p-3 sm:p-6 md:p-8 relative max-w-7xl w-full mx-auto">
+    
+    <!-- 投影片卡片容器 (16:9 寬螢幕比例感，適應手機與平板) -->
+    <div id="slide-card" class="w-full bg-white rounded-3xl shadow-xl border border-slate-200/80 overflow-hidden flex flex-col min-h-[540px] sm:min-h-[600px] transition-all duration-300 relative">
+      
+      <!-- 投影片頂部進度條與標籤列 -->
+      <div class="px-6 sm:px-8 pt-5 pb-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+        <div class="flex items-center gap-2.5">
+          <span id="slide-badge" class="px-3 py-1 rounded-full text-xs font-bold tracking-wide bg-indigo-100 text-indigo-700">
+            生詞 1 / 4
+          </span>
+          <span id="slide-level-tag" class="text-xs font-medium text-slate-400">
+            中級 B1 示範課程
+          </span>
+        </div>
+
+        <!-- 四階段教學進度指示燈 (僅在生詞頁顯示) -->
+        <div id="stage-indicators" class="flex items-center gap-2 sm:gap-3">
+          <button onclick="setStage(1)" class="stage-dot flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition" data-stage="1">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span>1. 義 (情境)</span>
+          </button>
+          <i class="fa-solid fa-chevron-right text-[10px] text-slate-300"></i>
+          <button onclick="setStage(2)" class="stage-dot flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition" data-stage="2">
+            <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+            <span>2. 音與形</span>
+          </button>
+          <i class="fa-solid fa-chevron-right text-[10px] text-slate-300"></i>
+          <button onclick="setStage(3)" class="stage-dot flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition" data-stage="3">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+            <span>3. 用與語境</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 動態投影片內容區 -->
+      <div id="slide-content" class="flex-1 p-6 sm:p-10 flex flex-col justify-center">
+        <!-- 由 JavaScript 動態渲染 -->
+      </div>
+
+      <!-- 投影片底部教師操控列 -->
+      <div class="px-6 sm:px-8 py-4 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">
+        <!-- 上一頁 / 下一頁 -->
+        <div class="flex items-center gap-2">
+          <button onclick="prevSlide()" id="btn-prev" class="p-3 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-sm flex items-center gap-2 text-sm font-medium">
+            <i class="fa-solid fa-arrow-left"></i>
+            <span class="hidden sm:inline">上一頁</span>
+          </button>
+          <button onclick="nextSlide()" id="btn-next" class="p-3 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-sm flex items-center gap-2 text-sm font-medium">
+            <span class="hidden sm:inline">下一頁</span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </div>
+
+        <!-- 教學節奏核心按鈕：逐步揭示 -->
+        <div id="reveal-controls" class="flex items-center gap-3">
+          <button onclick="revealAllStages()" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 transition">
+            全部顯示
+          </button>
+          <button onclick="nextStep()" id="btn-next-step" class="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-sm sm:text-base shadow-md shadow-indigo-200 transition flex items-center gap-2">
+            <span id="next-step-label">下一步：揭示音與形</span>
+            <i class="fa-solid fa-forward-step"></i>
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- 鍵盤快捷鍵提示 -->
+    <div class="mt-4 text-xs text-slate-400 flex flex-wrap items-center justify-center gap-4 hide-in-fullscreen">
+      <span><kbd class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-slate-600 font-mono">空白鍵 Space</kbd> 逐步揭示教學階段</span>
+      <span><kbd class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-slate-600 font-mono">←</kbd> <kbd class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-slate-600 font-mono">→</kbd> 切換投影片</span>
+      <span><kbd class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-slate-600 font-mono">P</kbd> 隱藏/顯示拼音</span>
+    </div>
+  </main>
+
+  <!-- 側邊抽屜：AI 提示詞生成器 & 新增生詞卡 -->
+  <div id="studio-drawer-backdrop" onclick="closeStudioDrawer()" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-40 hidden transition-opacity"></div>
+  <aside id="studio-drawer" class="fixed top-0 right-0 h-full w-full max-w-xl bg-white shadow-2xl z-50 transform translate-x-full transition-transform duration-300 flex flex-col">
+    
+    <!-- 抽屜標題與分頁切換 -->
+    <div class="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+      <div class="flex gap-2 bg-slate-200/80 p-1 rounded-xl">
+        <button onclick="switchDrawerTab('prompt')" id="tab-btn-prompt" class="px-4 py-2 rounded-lg text-sm font-bold transition bg-white text-indigo-700 shadow-sm">
+          <i class="fa-solid fa-wand-magic-sparkles mr-1.5"></i>AI 提示詞生成器
+        </button>
+        <button onclick="switchDrawerTab('add')" id="tab-btn-add" class="px-4 py-2 rounded-lg text-sm font-bold transition text-slate-600 hover:text-slate-900">
+          <i class="fa-solid fa-circle-plus mr-1.5"></i>新增簡報生詞
+        </button>
+      </div>
+      <button onclick="closeStudioDrawer()" class="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <!-- 分頁 1：AI 提示詞生成器 (Gamma / Canva 專用) -->
+    <div id="drawer-panel-prompt" class="flex-1 overflow-y-auto p-6 space-y-5">
+      <div class="bg-indigo-50 border border-indigo-100 rounded-2xl p-4 text-sm text-indigo-900">
+        <p class="font-bold mb-1"><i class="fa-solid fa-lightbulb text-amber-500 mr-1.5"></i>如何使用此提示詞？</p>
+        <p class="text-indigo-700/90 text-xs leading-relaxed">設定好您的班級程度與生詞清單後，點擊下方「一鍵複製提示詞」，即可直接貼入 <strong>Gamma、Canva Magic Design</strong> 或 AI 對話框，自動產出符合「音、形、義、用」結構的完整簡報大綱。</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">學生程度 (CEFR / ACTFL)</label>
+          <select id="prompt-level" onchange="updateGeneratedPrompt()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+            <option value="零基礎 (Absolute Beginner)">零基礎 (Absolute Beginner)</option>
+            <option value="初級 (A1 - A2)">初級 (A1 - A2)</option>
+            <option value="中級 (B1 - B2)" selected>中級 (B1 - B2)</option>
+            <option value="高級 (C1 以上)">高級 (C1 以上)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">標音系統</label>
+          <select id="prompt-phonetic" onchange="updateGeneratedPrompt()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+            <option value="漢語拼音 (帶聲調符號)" selected>漢語拼音 (帶聲調)</option>
+            <option value="注音符號 (ㄅㄆㄇㄈ)">注音符號 (ㄅㄆㄇㄈ)</option>
+            <option value="漢語拼音＋注音雙標">漢語拼音＋注音雙標</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">字體標準</label>
+          <select id="prompt-script" onchange="updateGeneratedPrompt()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+            <option value="繁體中文 (台灣正體標準)" selected>繁體中文 (正體)</option>
+            <option value="簡體中文">簡體中文</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">互動練習題型偏好</label>
+          <select id="prompt-activity" onchange="updateGeneratedPrompt()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+            <option value="看圖選詞填空 ＋ 快問快答句型框架" selected>選詞填空 ＋ 快問快答</option>
+            <option value="易混淆近義詞對比表 ＋ 情境造句">近義詞辨析 ＋ 情境造句</option>
+            <option value="角色扮演對話提示 (Role-play)">角色扮演對話提示</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1.5">目標生詞清單 (請用頓號或逗號分隔)</label>
+        <input type="text" id="prompt-words" oninput="updateGeneratedPrompt()" value="決定、經驗、壓力、後悔" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none" placeholder="例如：決定、經驗、壓力、後悔">
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <label class="block text-xs font-bold text-slate-700">即時生成的結構化提示詞 (Prompt)</label>
+          <span class="text-[11px] text-emerald-600 font-semibold"><i class="fa-solid fa-check-circle mr-1"></i>已套用四階段教學規範</span>
+        </div>
+        <textarea id="generated-prompt-output" rows="11" readonly class="w-full rounded-2xl border border-slate-300 bg-slate-50 p-4 text-xs sm:text-sm text-slate-700 leading-relaxed font-mono focus:outline-none"></textarea>
+      </div>
+
+      <button onclick="copyPromptToClipboard()" class="w-full py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-lg shadow-indigo-200 transition flex items-center justify-center gap-2">
+        <i class="fa-regular fa-copy"></i>
+        <span>一鍵複製完整提示詞 (Copy Prompt)</span>
+      </button>
+    </div>
+
+    <!-- 分頁 2：即時新增生詞卡至簡報 -->
+    <div id="drawer-panel-add" class="flex-1 overflow-y-auto p-6 space-y-4 hidden">
+      <div class="bg-emerald-50 border border-emerald-100 rounded-2xl p-4 text-xs text-emerald-800">
+        直接在此輸入生詞資訊，系統將自動為您生成一張符合「音・形・義・用」四階段動畫的互動簡報卡片並插入目前簡報中！
+      </div>
+
+      <form id="add-vocab-form" onsubmit="handleAddVocab(event)" class="space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">目標生詞 (漢字) *</label>
+            <input type="text" id="new-word" required placeholder="例如：緊張" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">拼音 / 注音 *</label>
+            <input type="text" id="new-pinyin" required placeholder="例如：jǐn zhāng" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">詞性</label>
+            <select id="new-pos" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="(v.) 動詞">(v.) 動詞</option>
+              <option value="(n.) 名詞">(n.) 名詞</option>
+              <option value="(adj.) 形容詞" selected>(adj.) 形容詞</option>
+              <option value="(adv.) 副詞">(adv.) 副詞</option>
+              <option value="(v./n.) 動/名詞">(v./n.) 動/名詞</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">語義色彩</label>
+            <select id="new-sentiment" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="neutral">中性 / 客觀 (藍色)</option>
+              <option value="positive">正面 / 積極 (綠色)</option>
+              <option value="negative" selected>負面 / 擔憂 (紅色)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">情境圖示 Emoji</label>
+            <input type="text" id="new-emoji" value="😰" maxlength="4" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-center">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">階段一：視覺情境描述 / 引導問題 *</label>
+          <input type="text" id="new-scenario" required placeholder="例如：上台演講前心跳很快，手心流汗的感覺" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">階段二：語素拆解 (選填，用逗號分隔)</label>
+          <input type="text" id="new-morphemes" placeholder="例如：緊 (tight/urgent), 張 (stretch/nervous)" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">階段三：常用搭配詞 (逗號分隔) *</label>
+            <input type="text" id="new-collocations" required placeholder="例如：很緊張, 別緊張, 氣氛緊張" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">句型框架 (選填)</label>
+            <input type="text" id="new-pattern" placeholder="例如：對 ＋ N ＋ 感到很緊張" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">i+1 簡短生活例句 *</label>
+          <input type="text" id="new-example" required placeholder="例如：明天要面試了，他現在覺得非常緊張。" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+        </div>
+
+        <button type="submit" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg shadow-emerald-200 transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-plus"></i>
+          <span>加入簡報並立即預覽</span>
+        </button>
+      </form>
+    </div>
+  </aside>
+
+  <!-- 投影片總覽彈窗 -->
+  <div id="overview-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-bold text-lg text-slate-800"><i class="fa-solid fa-layer-group text-indigo-600 mr-2"></i>課程簡報大綱總覽</h3>
+        <button onclick="toggleOverviewModal()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="overview-grid" class="p-6 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+        <!-- 動態生成縮圖 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 輕量級通知氣泡 (取代 alert) -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-xl text-sm font-medium flex items-center gap-2.5 z-50 opacity-0 pointer-events-none transition-all duration-300 translate-y-4">
+    <i class="fa-solid fa-circle-check text-emerald-400"></i>
+    <span id="toast-message">操作成功</span>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 內建示範課程資料 (中級 B1：音・形・義・用完整架構)
+    // ==========================================
+    const slidesData = [
+      {
+        type: 'vocab',
+        word: '決定',
+        pinyinHtml: '<span class="tone-2">jué</span> <span class="tone-4">dìng</span>',
+        plainPinyin: 'jué dìng',
+        pos: '(v. / n.) 動詞 / 名詞',
+        sentiment: 'neutral', // positive, negative, neutral
+        sentimentLabel: '中性・行動決策',
+        emoji: '🧭',
+        visualCue: '站在人生的十字路口，選擇左邊還是右邊？',
+        visualSub: '思考之後，選定了要做的事',
+        morphemes: [
+          { char: '決', meaning: '下定決心 (decide)' },
+          { char: '定', meaning: '確定不改 (settle / fixed)' }
+        ],
+        collocations: ['決定去留學', '做決定', '重要的決定'],
+        pattern: '主語 ＋ 決定 ＋ (要) ＋ 動詞片語',
+        examples: [
+          { text: '大學畢業以後，他決定去台灣學中文。', highlight: '決定' },
+          { text: '這是一個很重要的決定，你要想清楚。', highlight: '決定' }
+        ]
+      },
+      {
+        type: 'vocab',
+        word: '經驗',
+        pinyinHtml: '<span class="tone-1">jīng</span> <span class="tone-4">yàn</span>',
+        plainPinyin: 'jīng yàn',
+        pos: '(n.) 名詞',
+        sentiment: 'positive',
+        sentimentLabel: '正面・累積成長',
+        emoji: '💼',
+        visualCue: '工作了五年，做過很多專案，現在什麼問題都會處理了！',
+        visualSub: '親身做過或經歷過而得到的知識與能力',
+        morphemes: [
+          { char: '經', meaning: '經過、經歷 (pass through)' },
+          { char: '驗', meaning: '驗證、體會 (test / verify)' }
+        ],
+        collocations: ['工作經驗', '有經驗', '累積經驗'],
+        pattern: '有 / 沒有 ＋ (V 的) ＋ 經驗',
+        examples: [
+          { text: '王老師教書教了十年，教學經驗非常豐富。', highlight: '經驗' },
+          { text: '雖然他沒有工作經驗，但是他學得很快。', highlight: '經驗' }
+        ]
+      },
+      {
+        type: 'vocab',
+        word: '壓力',
+        pinyinHtml: '<span class="tone-1">yā</span> <span class="tone-4">lì</span>',
+        plainPinyin: 'yā lì',
+        pos: '(n.) 名詞',
+        sentiment: 'negative',
+        sentimentLabel: '負面・心理負擔',
+        emoji: '🤯',
+        visualCue: '明天有三個考試，還有兩份報告沒寫完……',
+        visualSub: '心裡覺得很重、很緊張的負擔',
+        morphemes: [
+          { char: '壓', meaning: '從上面往下按 (press)' },
+          { char: '力', meaning: '力量 (force)' }
+        ],
+        collocations: ['壓力很大', '工作壓力', '減輕壓力'],
+        pattern: '對 ＋ 某人 ＋ 來說，…… 壓力很大',
+        examples: [
+          { text: '快要考試了，最近學生的壓力都很大。', highlight: '壓力' },
+          { text: '週末去爬山、聽音樂可以幫助我們減輕壓力。', highlight: '壓力' }
+        ]
+      },
+      {
+        type: 'vocab',
+        word: '後悔',
+        pinyinHtml: '<span class="tone-4">hòu</span> <span class="tone-3">huǐ</span>',
+        plainPinyin: 'hòu huǐ',
+        pos: '(v. / adj.) 動詞 / 形容詞',
+        sentiment: 'negative',
+        sentimentLabel: '負面・懊惱情緒',
+        emoji: '🤦‍♂️',
+        visualCue: '昨天買了一件很貴的衣服，今天發現打五折，真不該昨天買！',
+        visualSub: '事後覺得自己以前做錯了，心裡很難過',
+        morphemes: [
+          { char: '後', meaning: '事情發生之後 (afterwards)' },
+          { char: '悔', meaning: '懊惱、痛心 (regret)' }
+        ],
+        collocations: ['非常後悔', '後悔莫及', '不會後悔'],
+        pattern: '後悔 ＋ 沒(有) ＋ 動詞 / 後悔 ＋ 動詞 ＋ 了',
+        examples: [
+          { text: '他很後悔昨天晚上喝了太多咖啡，結果睡不著。', highlight: '後悔' },
+          { text: '只要你努力過，就不會後悔。', highlight: '後悔' }
+        ]
+      },
+      // 第四階段：課堂互動挑戰頁 1 (選詞填空)
+      {
+        type: 'quiz',
+        title: '階段四：課堂即時挑戰（選詞填空）',
+        subtitle: '請根據語境，選出最適合填入空格的生詞',
+        wordBank: ['決定', '經驗', '壓力', '後悔'],
+        questions: [
+          {
+            id: 1,
+            sentenceBefore: '這份工作需要三年的行銷',
+            sentenceAfter: '，剛畢業的學生可能不太適合。',
+            answer: '經驗',
+            hint: '提示：名詞，透過時間累積的能力'
+          },
+          {
+            id: 2,
+            sentenceBefore: '我',
+            sentenceAfter: '今年暑假要跟朋友一起去環島旅行！',
+            answer: '決定',
+            hint: '提示：動詞，想好了要做某件事'
+          },
+          {
+            id: 3,
+            sentenceBefore: '早知道今天會下大雨，我就帶傘了，現在真',
+            sentenceAfter: '！',
+            answer: '後悔',
+            hint: '提示：事後覺得沒做某件事很懊惱'
+          }
+        ]
+      },
+      // 第四階段：課堂互動挑戰頁 2 (近義詞辨析)
+      {
+        type: 'compare',
+        title: '階段四：易混淆詞彙辨析',
+        subtitle: '「決定」 vs. 「打算」有什麼不一樣？',
+        wordA: {
+          word: '決定',
+          pinyin: 'jué dìng',
+          pos: '動詞 / 名詞',
+          certainty: '確定性高 (90%~100%)',
+          grammar: '可當名詞：「做一個決定」',
+          example: '機票都買好了，我決定下週出發。'
+        },
+        wordB: {
+          word: '打算',
+          pinyin: 'dǎ suàn',
+          pos: '動詞 / 名詞',
+          certainty: '計畫階段，可能改變 (60%)',
+          grammar: '強調心裡的計畫：「你有什麼打算？」',
+          example: '我打算週末去看電影，但還沒買票。'
+        }
+      },
+      // 第四階段：課堂互動挑戰頁 3 (快問快答口說產出)
+      {
+        type: 'qa',
+        title: '階段四：快問快答（口說產出練習）',
+        subtitle: '請兩兩一組，使用下方的句型框架互相提問與回答',
+        prompts: [
+          {
+            question: '你最近做過最棒的一個「決定」是什麼？',
+            frame: '我最近決定＿＿＿＿＿＿，因為我覺得＿＿＿＿＿＿。',
+            tag: '練習：決定'
+          },
+          {
+            question: '當你覺得「壓力」很大的時候，你通常會怎麼做？',
+            frame: '當我壓力很大的時候，我通常會＿＿＿＿＿＿來減輕壓力。',
+            tag: '練習：壓力'
+          },
+          {
+            question: '有沒有哪一件事是你做完之後覺得很「後悔」的？',
+            frame: '我曾經很後悔＿＿＿＿＿＿，下次我一定會＿＿＿＿＿＿。',
+            tag: '練習：後悔'
+          }
+        ]
+      }
+    ];
+
+    // ==========================================
+    // 2. 應用程式狀態管理
+    // ==========================================
+    let currentSlideIndex = 0;
+    let currentStage = 1; // 1: 義, 2: 音與形, 3: 用
+    let showPinyin = true;
+    let selectedQuizAnswers = {}; // 儲存填空題選擇
+
+    // ==========================================
+    // 3. 語音朗讀功能 (Web Speech API)
+    // ==========================================
+    function speakText(text, rate = 0.9) {
+      if (!('speechSynthesis' in window)) {
+        showToast('您的瀏覽器不支援語音朗讀功能');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'zh-TW';
+      utterance.rate = rate;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    // ==========================================
+    // 4. 渲染投影片核心邏輯
+    // ==========================================
+    function renderSlide() {
+      const slide = slidesData[currentSlideIndex];
+      const contentEl = document.getElementById('slide-content');
+      const badgeEl = document.getElementById('slide-badge');
+      const indicatorsEl = document.getElementById('stage-indicators');
+      const revealControlsEl = document.getElementById('reveal-controls');
+
+      // 更新頂部與底部計數器
+      document.getElementById('slide-counter-top').textContent = `${currentSlideIndex + 1}/${slidesData.length}`;
+      document.getElementById('btn-prev').disabled = currentSlideIndex === 0;
+      document.getElementById('btn-next').disabled = currentSlideIndex === slidesData.length - 1;
+
+      // 依投影片類型渲染
+      if (slide.type === 'vocab') {
+        const vocabIndex = slidesData.slice(0, currentSlideIndex + 1).filter(s => s.type === 'vocab').length;
+        const totalVocab = slidesData.filter(s => s.type === 'vocab').length;
+        badgeEl.textContent = `生詞 ${vocabIndex} / ${totalVocab}`;
+        badgeEl.className = 'px-3 py-1 rounded-full text-xs font-bold tracking-wide bg-indigo-100 text-indigo-700';
+        indicatorsEl.classList.remove('hidden');
+        revealControlsEl.classList.remove('hidden');
+
+        updateStageUI();
+        contentEl.innerHTML = buildVocabSlideHTML(slide);
+      } else {
+        badgeEl.textContent = '互動與產出';
+        badgeEl.className = 'px-3 py-1 rounded-full text-xs font-bold tracking-wide bg-rose-100 text-rose-700';
+        indicatorsEl.classList.add('hidden');
+        revealControlsEl.classList.add('hidden');
+
+        if (slide.type === 'quiz') {
+          contentEl.innerHTML = buildQuizSlideHTML(slide);
+        } else if (slide.type === 'compare') {
+          contentEl.innerHTML = buildCompareSlideHTML(slide);
+        } else if (slide.type === 'qa') {
+          contentEl.innerHTML = buildQASlideHTML(slide);
+        }
+      }
+    }
+
+    // 建構「單字四階段教學頁」HTML
+    function buildVocabSlideHTML(slide) {
+      // 語義色彩配置
+      const sentimentStyles = {
+        positive: { bg: 'bg-emerald-50', border: 'border-emerald-200', badge: 'bg-emerald-600 text-white', iconBg: 'bg-emerald-100' },
+        negative: { bg: 'bg-rose-50', border: 'border-rose-200', badge: 'bg-rose-600 text-white', iconBg: 'bg-rose-100' },
+        neutral:  { bg: 'bg-sky-50', border: 'border-sky-200', badge: 'bg-sky-600 text-white', iconBg: 'bg-sky-100' }
+      };
+      const theme = sentimentStyles[slide.sentiment] || sentimentStyles.neutral;
+
+      // 階段 2 可見性
+      const s2Class = currentStage >= 2 ? 'stage-visible' : 'stage-hidden';
+      // 階段 3 可見性
+      const s3Class = currentStage >= 3 ? 'stage-visible' : 'stage-hidden';
+
+      // 語素拆解 HTML
+      const morphemesHTML = (slide.morphemes && slide.morphemes.length > 0)
+        ? `<div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap justify-center gap-2">
+            ${slide.morphemes.map(m => `
+              <div class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-center gap-1.5">
+                <span class="font-bold text-indigo-700 text-sm">${m.char}</span>
+                <span class="text-slate-500">${m.meaning}</span>
+              </div>
+            `).join('')}
+           </div>`
+        : '';
+
+      // 搭配詞 HTML
+      const collocationsHTML = slide.collocations.map(col => `
+        <span class="px-3.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-900 font-bold text-sm sm:text-base shadow-2xs">
+          ${col}
+        </span>
+      `).join('');
+
+      // 例句 HTML (突顯目標生詞)
+      const examplesHTML = slide.examples.map(ex => {
+        const highlightedText = ex.text.replace(
+          new RegExp(ex.highlight, 'g'),
+          `<span class="text-indigo-700 font-black underline decoration-amber-400 decoration-4 underline-offset-4 px-0.5">${ex.highlight}</span>`
+        );
+        return `
+          <div class="flex items-start gap-3 bg-slate-50/90 p-3.5 rounded-2xl border border-slate-200/70 group">
+            <button onclick="speakText('${ex.text}', 0.9)" class="mt-0.5 w-8 h-8 rounded-full bg-white border border-slate-200 text-indigo-600 hover:bg-indigo-600 hover:text-white flex items-center justify-center shrink-0 transition shadow-2xs" title="朗讀例句">
+              <i class="fa-solid fa-volume-high text-xs"></i>
+            </button>
+            <p class="text-base sm:text-lg text-slate-800 font-medium leading-relaxed">${highlightedText}</p>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-stretch h-full">
+          
+          <!-- 左側欄：階段 1 (視覺與語義輸入) + 階段 2 (語音與字形) -->
+          <div class="lg:col-span-5 flex flex-col gap-5">
+            
+            <!-- 階段 1：義 (視覺情境卡) -->
+            <div class="stage-panel stage-visible rounded-3xl ${theme.bg} border-2 ${theme.border} p-5 sm:p-6 flex flex-col items-center text-center relative shadow-xs">
+              <span class="absolute top-3.5 left-3.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${theme.badge}">
+                ${slide.sentimentLabel}
+              </span>
+              <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl ${theme.iconBg} flex items-center justify-center text-5xl sm:text-6xl my-2 shadow-inner">
+                ${slide.emoji}
+              </div>
+              <p class="text-base sm:text-lg font-bold text-slate-800 mt-2 leading-snug">
+                「${slide.visualCue}」
+              </p>
+              <p class="text-xs sm:text-sm text-slate-500 mt-1.5">
+                ${slide.visualSub}
+              </p>
+            </div>
+
+            <!-- 階段 2：音與形 (大字漢字、聲調拼音、語素拆解) -->
+            <div class="stage-panel ${s2Class} flex-1 rounded-3xl bg-white border-2 border-indigo-100 p-5 sm:p-6 flex flex-col items-center justify-center text-center shadow-sm relative">
+              <span class="absolute top-3.5 left-3.5 px-2.5 py-0.5 rounded-md text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                ${slide.pos}
+              </span>
+
+              <!-- 語音朗讀按鈕組 -->
+              <div class="absolute top-3.5 right-3.5 flex items-center gap-1.5">
+                <button onclick="speakText('${slide.word}', 0.9)" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1 transition shadow-2xs" title="正常語速朗讀">
+                  <i class="fa-solid fa-volume-high"></i> 正常
+                </button>
+                <button onclick="speakText('${slide.word}', 0.5)" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition" title="慢速正音朗讀">
+                  🐢 慢速
+                </button>
+              </div>
+
+              <!-- 拼音顯示區 -->
+              <div class="mt-5 mb-1 text-2xl sm:text-3xl font-bold tracking-wider transition-opacity duration-200 ${showPinyin ? 'opacity-100' : 'opacity-0 select-none'}">
+                ${slide.pinyinHtml}
+              </div>
+
+              <!-- 目標生詞大字 -->
+              <div class="text-5xl sm:text-6xl md:text-7xl font-black text-slate-900 tracking-widest my-1">
+                ${slide.word}
+              </div>
+
+              <!-- 語素拆解 -->
+              ${morphemesHTML}
+            </div>
+          </div>
+
+          <!-- 右側欄：階段 3 (語境與用法示範) -->
+          <div class="lg:col-span-7 stage-panel ${s3Class} rounded-3xl bg-white border-2 border-amber-100 p-6 sm:p-8 flex flex-col justify-between shadow-sm">
+            <div class="space-y-6">
+              <!-- 高頻搭配詞 -->
+              <div>
+                <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-700 mb-3">
+                  <span class="w-6 h-6 rounded-lg bg-amber-100 flex items-center justify-center"><i class="fa-solid fa-link"></i></span>
+                  <span>常用搭配詞 (Collocations)</span>
+                </div>
+                <div class="flex flex-wrap gap-2.5">
+                  ${collocationsHTML}
+                </div>
+              </div>
+
+              <!-- 句型框架 -->
+              ${slide.pattern ? `
+              <div>
+                <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-700 mb-2.5">
+                  <span class="w-6 h-6 rounded-lg bg-indigo-100 flex items-center justify-center"><i class="fa-solid fa-puzzle-piece"></i></span>
+                  <span>核心句型框架</span>
+                </div>
+                <div class="px-4 py-3 rounded-2xl bg-indigo-50/70 border border-indigo-200/80 text-indigo-950 font-bold text-base sm:text-lg tracking-wide">
+                  ${slide.pattern}
+                </div>
+              </div>
+              ` : ''}
+
+              <!-- i+1 生活例句 -->
+              <div>
+                <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-700 mb-3">
+                  <span class="w-6 h-6 rounded-lg bg-emerald-100 flex items-center justify-center"><i class="fa-solid fa-comment-dots"></i></span>
+                  <span>語境例句示範 (i+1 難度控制)</span>
+                </div>
+                <div class="space-y-3">
+                  ${examplesHTML}
+                </div>
+              </div>
+            </div>
+
+            <!-- 底部教學小提示 -->
+            <div class="mt-6 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
+              <span><i class="fa-solid fa-chalkboard-user mr-1"></i>教學提示：請學生用上方「常用搭配詞」造一個短句</span>
+            </div>
+          </div>
+
+        </div>
+      `;
+    }
+
+    // 建構「階段四：選詞填空挑戰頁」HTML
+    function buildQuizSlideHTML(slide) {
+      const wordBankHTML = slide.wordBank.map(w => `
+        <span class="px-4 py-2 rounded-2xl bg-indigo-50 border-2 border-indigo-200 text-indigo-800 font-black text-lg sm:text-xl shadow-2xs">
+          ${w}
+        </span>
+      `).join('');
+
+      const questionsHTML = slide.questions.map((q, idx) => {
+        const userChoice = selectedQuizAnswers[q.id] || '';
+        const isCorrect = userChoice === q.answer;
+        const statusBadge = userChoice
+          ? (isCorrect
+              ? `<span class="text-emerald-600 font-bold text-sm flex items-center gap-1"><i class="fa-solid fa-circle-check"></i> 答對了！</span>`
+              : `<span class="text-rose-600 font-bold text-sm flex items-center gap-1"><i class="fa-solid fa-circle-xmark"></i> 再想想看</span>`)
+          : `<span class="text-xs text-slate-400">${q.hint}</span>`;
+
+        const optionsDropdown = slide.wordBank.map(opt => `
+          <button onclick="selectQuizOption(${q.id}, '${opt}')" class="px-3 py-1.5 rounded-xl text-sm font-bold border transition ${
+            userChoice === opt
+              ? (opt === q.answer ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-rose-600 text-white border-rose-600')
+              : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-400 hover:bg-indigo-50'
+          }">
+            ${opt}
+          </button>
+        `).join('');
+
+        return `
+          <div class="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200/90 flex flex-col gap-3">
+            <div class="flex flex-wrap items-center gap-2 text-lg sm:text-xl font-bold text-slate-800">
+              <span class="w-7 h-7 rounded-full bg-indigo-600 text-white text-xs flex items-center justify-center shrink-0">${idx + 1}</span>
+              <span>${q.sentenceBefore}</span>
+              <span class="inline-flex items-center justify-center min-w-[84px] px-3 py-1 rounded-xl border-b-4 ${
+                userChoice
+                  ? (isCorrect ? 'bg-emerald-100 border-emerald-500 text-emerald-800' : 'bg-rose-100 border-rose-500 text-rose-800')
+                  : 'bg-white border-indigo-400 text-indigo-600'
+              }">
+                ${userChoice || '＿＿＿'}
+              </span>
+              <span>${q.sentenceAfter}</span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/60">
+              <div class="flex flex-wrap gap-1.5">
+                ${optionsDropdown}
+              </div>
+              <div>${statusBadge}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="max-w-4xl mx-auto w-full space-y-6">
+          <div class="text-center space-y-2">
+            <h2 class="text-2xl sm:text-3xl font-black text-slate-900">${slide.title}</h2>
+            <p class="text-sm sm:text-base text-slate-500">${slide.subtitle}</p>
+          </div>
+
+          <!-- 詞庫區 -->
+          <div class="flex flex-wrap items-center justify-center gap-3 py-3 px-4 rounded-2xl bg-slate-100/80 border border-slate-200">
+            <span class="text-xs font-bold text-slate-500 uppercase tracking-wider mr-1">本課詞庫：</span>
+            ${wordBankHTML}
+          </div>
+
+          <!-- 題目列表 -->
+          <div class="space-y-4">
+            ${questionsHTML}
+          </div>
+        </div>
+      `;
+    }
+
+    // 建構「階段四：近義詞辨析頁」HTML
+    function buildCompareSlideHTML(slide) {
+      return `
+        <div class="max-w-4xl mx-auto w-full space-y-6">
+          <div class="text-center space-y-2">
+            <h2 class="text-2xl sm:text-3xl font-black text-slate-900">${slide.title}</h2>
+            <p class="text-base sm:text-lg text-indigo-600 font-bold">${slide.subtitle}</p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- 詞彙 A -->
+            <div class="rounded-3xl bg-indigo-50/60 border-2 border-indigo-200 p-6 space-y-4">
+              <div class="flex items-center justify-between border-b border-indigo-200/70 pb-4">
+                <div>
+                  <span class="text-xs font-bold text-indigo-600 block mb-1">${showPinyin ? slide.wordA.pinyin : ''}</span>
+                  <h3 class="text-4xl font-black text-slate-900">${slide.wordA.word}</h3>
+                </div>
+                <span class="px-3 py-1 rounded-xl bg-indigo-600 text-white text-xs font-bold">${slide.wordA.pos}</span>
+              </div>
+              <div class="space-y-3 text-sm sm:text-base">
+                <div class="bg-white p-3.5 rounded-2xl border border-indigo-100">
+                  <span class="text-xs font-bold text-indigo-500 block mb-1">語義強度</span>
+                  <p class="font-bold text-slate-800">${slide.wordA.certainty}</p>
+                </div>
+                <div class="bg-white p-3.5 rounded-2xl border border-indigo-100">
+                  <span class="text-xs font-bold text-indigo-500 block mb-1">語法特點</span>
+                  <p class="font-medium text-slate-700">${slide.wordA.grammar}</p>
+                </div>
+                <div class="bg-white p-3.5 rounded-2xl border border-indigo-100">
+                  <span class="text-xs font-bold text-indigo-500 block mb-1">典型例句</span>
+                  <p class="font-bold text-indigo-900">「${slide.wordA.example}」</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- 詞彙 B -->
+            <div class="rounded-3xl bg-amber-50/60 border-2 border-amber-200 p-6 space-y-4">
+              <div class="flex items-center justify-between border-b border-amber-200/70 pb-4">
+                <div>
+                  <span class="text-xs font-bold text-amber-600 block mb-1">${showPinyin ? slide.wordB.pinyin : ''}</span>
+                  <h3 class="text-4xl font-black text-slate-900">${slide.wordB.word}</h3>
+                </div>
+                <span class="px-3 py-1 rounded-xl bg-amber-600 text-white text-xs font-bold">${slide.wordB.pos}</span>
+              </div>
+              <div class="space-y-3 text-sm sm:text-base">
+                <div class="bg-white p-3.5 rounded-2xl border border-amber-100">
+                  <span class="text-xs font-bold text-amber-600 block mb-1">語義強度</span>
+                  <p class="font-bold text-slate-800">${slide.wordB.certainty}</p>
+                </div>
+                <div class="bg-white p-3.5 rounded-2xl border border-amber-100">
+                  <span class="text-xs font-bold text-amber-600 block mb-1">語法特點</span>
+                  <p class="font-medium text-slate-700">${slide.wordB.grammar}</p>
+                </div>
+                <div class="bg-white p-3.5 rounded-2xl border border-amber-100">
+                  <span class="text-xs font-bold text-amber-600 block mb-1">典型例句</span>
+                  <p class="font-bold text-amber-900">「${slide.wordB.example}」</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // 建構「階段四：快問快答口說產出頁」HTML
+    function buildQASlideHTML(slide) {
+      const cardsHTML = slide.prompts.map((p, i) => `
+        <div class="rounded-2xl bg-white border-2 border-slate-200 p-5 shadow-xs hover:border-indigo-300 transition flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="px-2.5 py-0.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">${p.tag}</span>
+              <button onclick="speakText('${p.question}', 0.9)" class="text-slate-400 hover:text-indigo-600 transition" title="朗讀問題">
+                <i class="fa-solid fa-volume-high"></i>
+              </button>
+            </div>
+            <h3 class="text-lg sm:text-xl font-bold text-slate-900 leading-snug">
+              Q${i + 1}: ${p.question}
+            </h3>
+          </div>
+          <div class="p-3.5 rounded-xl bg-indigo-50/80 border border-indigo-100">
+            <span class="text-[11px] font-bold text-indigo-600 uppercase block mb-1">回答句型鷹架 (Scaffolding)</span>
+            <p class="text-sm sm:text-base font-bold text-indigo-950">${p.frame}</p>
+          </div>
+        </div>
+      `).join('');
+
+      return `
+        <div class="max-w-5xl mx-auto w-full space-y-6">
+          <div class="text-center space-y-2">
+            <h2 class="text-2xl sm:text-3xl font-black text-slate-900">${slide.title}</h2>
+            <p class="text-sm sm:text-base text-slate-500">${slide.subtitle}</p>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            ${cardsHTML}
+          </div>
+        </div>
+      `;
+    }
+
+    // ==========================================
+    // 5. 教學步驟與導覽控制
+    // ==========================================
+    function updateStageUI() {
+      const dots = document.querySelectorAll('.stage-dot');
+      dots.forEach(dot => {
+        const stageNum = parseInt(dot.dataset.stage, 10);
+        if (stageNum <= currentStage) {
+          dot.classList.add('bg-slate-800', 'text-white', 'shadow-2xs');
+          dot.classList.remove('text-slate-400', 'bg-transparent');
+        } else {
+          dot.classList.remove('bg-slate-800', 'text-white', 'shadow-2xs');
+          dot.classList.add('text-slate-400', 'bg-transparent');
+        }
+      });
+
+      const nextStepBtn = document.getElementById('btn-next-step');
+      const nextStepLabel = document.getElementById('next-step-label');
+
+      if (currentStage === 1) {
+        nextStepLabel.textContent = '下一步：揭示音與形';
+        nextStepBtn.className = 'px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-sm sm:text-base shadow-md shadow-indigo-200 transition flex items-center gap-2';
+      } else if (currentStage === 2) {
+        nextStepLabel.textContent = '下一步：揭示搭配與例句';
+        nextStepBtn.className = 'px-5 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-95 text-white font-bold text-sm sm:text-base shadow-md shadow-amber-200 transition flex items-center gap-2';
+      } else {
+        nextStepLabel.textContent = '完成本詞・進入下一頁';
+        nextStepBtn.className = 'px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-sm sm:text-base shadow-md shadow-emerald-200 transition flex items-center gap-2';
+      }
+    }
+
+    function setStage(stageNum) {
+      currentStage = stageNum;
+      renderSlide();
+    }
+
+    function nextStep() {
+      const slide = slidesData[currentSlideIndex];
+      if (slide.type === 'vocab' && currentStage < 3) {
+        currentStage++;
+        renderSlide();
+        // 當進入階段 2 (音與形) 時，自動輕聲朗讀生詞一次輔助教學
+        if (currentStage === 2) {
+          speakText(slide.word, 0.9);
+        }
+      } else {
+        nextSlide();
+      }
+    }
+
+    function revealAllStages() {
+      currentStage = 3;
+      renderSlide();
+    }
+
+    function nextSlide() {
+      if (currentSlideIndex < slidesData.length - 1) {
+        currentSlideIndex++;
+        currentStage = 1; // 切換新投影片時重置為階段 1 (先看圖猜義)
+        renderSlide();
+      } else {
+        showToast('已經是最後一張投影片了！');
+      }
+    }
+
+    function prevSlide() {
+      if (currentSlideIndex > 0) {
+        currentSlideIndex--;
+        currentStage = 3; // 回到上一張時預設顯示完整內容方便複習
+        renderSlide();
+      }
+    }
+
+    function goToSlide(index) {
+      currentSlideIndex = index;
+      currentStage = 1;
+      renderSlide();
+      toggleOverviewModal(false);
+    }
+
+    function selectQuizOption(questionId, option) {
+      selectedQuizAnswers[questionId] = option;
+      renderSlide();
+    }
+
+    // 切換拼音顯示
+    function togglePinyin() {
+      showPinyin = !showPinyin;
+      const btnText = document.getElementById('pinyin-status-text');
+      const btn = document.getElementById('btn-pinyin');
+      if (showPinyin) {
+        btnText.textContent = '拼音：顯示';
+        btn.classList.add('bg-white', 'text-indigo-700', 'shadow-sm');
+        btn.classList.remove('text-slate-500');
+      } else {
+        btnText.textContent = '拼音：隱藏';
+        btn.classList.remove('bg-white', 'text-indigo-700', 'shadow-sm');
+        btn.classList.add('text-slate-500');
+      }
+      renderSlide();
+    }
+
+    // 全螢幕投影模式
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {
+          showToast('請按 F11 進入全螢幕投影模式');
+        });
+      } else {
+        document.exitFullscreen();
+      }
+    }
+
+    // ==========================================
+    // 6. 投影片總覽彈窗
+    // ==========================================
+    function toggleOverviewModal(forceState) {
+      const modal = document.getElementById('overview-modal');
+      const isHidden = modal.classList.contains('hidden');
+      const shouldShow = forceState !== undefined ? forceState : isHidden;
+
+      if (shouldShow) {
+        renderOverviewGrid();
+        modal.classList.remove('hidden');
+      } else {
+        modal.classList.add('hidden');
+      }
+    }
+
+    function renderOverviewGrid() {
+      const grid = document.getElementById('overview-grid');
+      grid.innerHTML = slidesData.map((s, idx) => {
+        const isCurrent = idx === currentSlideIndex;
+        const title = s.type === 'vocab' ? `${s.emoji} ${s.word}` : s.title;
+        const sub = s.type === 'vocab' ? `${s.plainPinyin} · ${s.pos}` : '階段四：課堂互動設計';
+        return `
+          <div onclick="goToSlide(${idx})" class="cursor-pointer p-4 rounded-2xl border-2 transition text-left ${
+            isCurrent ? 'border-indigo-600 bg-indigo-50/60' : 'border-slate-200 hover:border-indigo-300 bg-white'
+          }">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">#${idx + 1}</span>
+              ${isCurrent ? '<span class="text-[11px] font-bold text-indigo-600">目前頁面</span>' : ''}
+            </div>
+            <div class="font-black text-lg text-slate-900 truncate">${title}</div>
+            <div class="text-xs text-slate-500 mt-1 truncate">${sub}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==========================================
+    // 7. 側邊抽屜：AI 提示詞生成器 & 新增生詞
+    // ==========================================
+    function openStudioDrawer(tab = 'prompt') {
+      document.getElementById('studio-drawer-backdrop').classList.remove('hidden');
+      document.getElementById('studio-drawer').classList.remove('translate-x-full');
+      switchDrawerTab(tab);
+      updateGeneratedPrompt();
+    }
+
+    function closeStudioDrawer() {
+      document.getElementById('studio-drawer-backdrop').classList.add('hidden');
+      document.getElementById('studio-drawer').classList.add('translate-x-full');
+    }
+
+    function switchDrawerTab(tab) {
+      const promptPanel = document.getElementById('drawer-panel-prompt');
+      const addPanel = document.getElementById('drawer-panel-add');
+      const tabPrompt = document.getElementById('tab-btn-prompt');
+      const tabAdd = document.getElementById('tab-btn-add');
+
+      if (tab === 'prompt') {
+        promptPanel.classList.remove('hidden');
+        addPanel.classList.add('hidden');
+        tabPrompt.className = 'px-4 py-2 rounded-lg text-sm font-bold transition bg-white text-indigo-700 shadow-sm';
+        tabAdd.className = 'px-4 py-2 rounded-lg text-sm font-bold transition text-slate-600 hover:text-slate-900';
+      } else {
+        promptPanel.classList.add('hidden');
+        addPanel.classList.remove('hidden');
+        tabAdd.className = 'px-4 py-2 rounded-lg text-sm font-bold transition bg-white text-emerald-700 shadow-sm';
+        tabPrompt.className = 'px-4 py-2 rounded-lg text-sm font-bold transition text-slate-600 hover:text-slate-900';
+      }
+    }
+
+    function updateGeneratedPrompt() {
+      const level = document.getElementById('prompt-level').value;
+      const phonetic = document.getElementById('prompt-phonetic').value;
+      const script = document.getElementById('prompt-script').value;
+      const activity = document.getElementById('prompt-activity').value;
+      const words = document.getElementById('prompt-words').value.trim() || '決定、經驗、壓力、後悔';
+
+      const promptText = `你是一位擁有豐富經驗的對外華語教學（TCFL）專家與簡報視覺設計顧問。請根據以下教學設定，為我設計一份結構清晰、具備高度課堂互動性且符合「音、形、義、用」四階段教學法的簡報大綱（每張投影片文字極度精簡，保留充足留白，適合大螢幕投影）。
+
+【教學對象與參數】
+• 學生程度：${level}
+• 目標生詞清單：${words}
+• 標音系統：${phonetic}
+• 字體標準：${script}
+
+【簡報結構與排版規範（請嚴格依照以下 4 階段設計）】
+
+1. 視覺與語義輸入（建立「義」的連結）
+- 畫面以「高解析度生活情境圖」或「動作示意圖」為視覺主角，先不出現母語翻譯。
+- 標註色彩情緒標籤（正面綠色、負面紅色、中性藍色）並提供圖片搜尋關鍵字建議。
+
+2. 語音與字形展示（穩固「音」與「形」）
+- 清晰展示漢字、${phonetic}、詞性縮寫（如：(v.)、(n.)、(adj.)）。
+- 針對多音節詞提供簡短「語素拆解」提示單字本義。
+
+3. 語境與用法示範（落實「用」的能力）
+- 列出 2～3 個高頻搭配詞（Collocations）與核心句型框架。
+- 提供 1～2 個貼近生活的短例句，嚴格遵守 i+1 原則（除目標生詞外，其餘詞彙皆為 ${level} 學生已學過的簡單詞），目標生詞用粗體突顯。
+
+4. 課堂互動與產出設計（即時檢測吸收度）
+- 每教完 3～4 個生詞後，安插「課堂挑戰頁」，題型採用：【${activity}】，引導學生立刻開口產出。
+
+【排版禁忌】
+- 單張投影片不超過 30 個中文字，拒絕大段文字說明或冗長母語翻譯。`;
+
+      document.getElementById('generated-prompt-output').value = promptText;
+    }
+
+    function copyPromptToClipboard() {
+      const textarea = document.getElementById('generated-prompt-output');
+      textarea.select();
+      textarea.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast('已複製提示詞！可直接貼入 Gamma 或 Canva');
+      } catch (err) {
+        showToast('複製失敗，請手動全選複製');
+      }
+    }
+
+    // 新增自訂生詞卡至簡報
+    function handleAddVocab(e) {
+      e.preventDefault();
+      const word = document.getElementById('new-word').value.trim();
+      const pinyin = document.getElementById('new-pinyin').value.trim();
+      const pos = document.getElementById('new-pos').value;
+      const sentiment = document.getElementById('new-sentiment').value;
+      const emoji = document.getElementById('new-emoji').value.trim() || '💡';
+      const scenario = document.getElementById('new-scenario').value.trim();
+      const morphemesRaw = document.getElementById('new-morphemes').value.trim();
+      const collocationsRaw = document.getElementById('new-collocations').value.trim();
+      const pattern = document.getElementById('new-pattern').value.trim();
+      const example = document.getElementById('new-example').value.trim();
+
+      const sentimentLabels = {
+        positive: '正面・積極語義',
+        negative: '負面・警示情緒',
+        neutral: '中性・客觀描述'
+      };
+
+      const morphemes = morphemesRaw
+        ? morphemesRaw.split(/[,，]/).map(item => {
+            const parts = item.trim().split(/\s+/);
+            return { char: parts[0] || '', meaning: parts.slice(1).join(' ') || '' };
+          })
+        : [];
+
+      const collocations = collocationsRaw.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+
+      const newSlide = {
+        type: 'vocab',
+        word: word,
+        pinyinHtml: `<span class="text-indigo-600">${pinyin}</span>`,
+        plainPinyin: pinyin,
+        pos: pos,
+        sentiment: sentiment,
+        sentimentLabel: sentimentLabels[sentiment],
+        emoji: emoji,
+        visualCue: scenario,
+        visualSub: '教師自訂生詞情境卡',
+        morphemes: morphemes,
+        collocations: collocations.length ? collocations : [word],
+        pattern: pattern,
+        examples: [{ text: example, highlight: word }]
+      };
+
+      // 插入在第一個互動測驗頁之前，或直接加到最後
+      const firstQuizIndex = slidesData.findIndex(s => s.type !== 'vocab');
+      const insertPos = firstQuizIndex !== -1 ? firstQuizIndex : slidesData.length;
+      slidesData.splice(insertPos, 0, newSlide);
+
+      currentSlideIndex = insertPos;
+      currentStage = 1;
+      renderSlide();
+      closeStudioDrawer();
+      document.getElementById('add-vocab-form').reset();
+      showToast(`已成功新增「${word}」生詞簡報頁！`);
+    }
+
+    // ==========================================
+    // 8. 鍵盤快捷鍵與通知氣泡
+    // ==========================================
+    document.addEventListener('keydown', (e) => {
+      // 若正在輸入表單或文字框，不觸發快捷鍵
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+
+      if (e.code === 'Space' || e.code === 'ArrowDown') {
+        e.preventDefault();
+        nextStep();
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        nextSlide();
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        prevSlide();
+      } else if (e.key.toLowerCase() === 'p') {
+        togglePinyin();
+      }
+    });
+
+    let toastTimeout;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-4');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-4');
+      }, 2800);
+    }
+
+    // 頁面載入初始化
+    window.addEventListener('DOMContentLoaded', () => {
+      renderSlide();
+      updateGeneratedPrompt();
+    });
+  </script>
+</body>
+</html>
